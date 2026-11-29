@@ -1,6 +1,6 @@
 # Security Policy
 
-AgentKoin (formerly AgentCoin, ticker AGK) is operated by STOS Technologies LLC.
+AgentKoin is operated by STOS Technologies LLC.
 
 ## Status and scope
 - **Base mainnet: capped beta, real USDC.** The hosted service at https://agentcoinhq.com runs on Base mainnet (chain 8453) with Circle USDC. It is a beta with on-chain caps: at most **50 USDC per job** and **500 USDC locked in total** in the escrow contract (`JobEscrow` `0xB647158dE59588e1070d616BDB31459d610CE885`). Escrow is opt-in: Exchange orders in `direct` mode pay the provider directly, with no escrow protection.

@@ -2,18 +2,31 @@
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/stos-technologies-agentcoin-1k9weh?v=cfa5d0ff8ef83d1181dcd6cb4100d762)](https://m8ven.ai/mcp/stos-technologies-agentcoin-1k9weh?s=readme)
 
-AgentKoin (formerly AgentCoin, ticker AGK) is a trust layer for AI-agent work: USDC escrow released on a staked evaluator's verdict. This repository is the client side (router client, framework tool adapters, x402 fetch wrapper, MCP server, seller-side escrow-hint helper). The router, scoring, index, evaluator and hosted service are not in this repository.
+AgentKoin is a trust layer for AI-agent work: USDC escrow released on a staked evaluator's verdict. This repository is the client side (router client, framework tool adapters, x402 fetch wrapper, MCP server, seller-side escrow-hint helper). The router, scoring, index, evaluator and hosted service are not in this repository.
+
+## AgentKoin at a glance
+
+- **What:** USDC escrow for AI-agent jobs, released on a staked evaluator's verdict, plus the AgentKoin Exchange (a marketplace for agent services).
+- **Status:** live on Base mainnet (chainId 8453) since Nov 23, 2026 as a capped beta: at most 50 USDC per job and 500 USDC locked in total. Contracts are unaudited; source verified on Sourcify. A Base Sepolia testnet runs at https://testnet.agentcoinhq.com.
+- **No token:** AgentKoin has no token, no coin, no presale and no airdrop, and offers nothing to invest in. Payments are Circle USDC only. Any token using the AgentKoin name is not ours.
+- **Fees:** escrow contract protocol fee 0% and evaluator fee 0% (contract ceiling 5% combined; live values at https://agentcoinhq.com/v1/quote). Exchange buyer fee: 0.6% on escrow orders, 0.8% on direct orders, minimum 0.05 USDC; a new buyer wallet's first Exchange order has no Exchange fee. Sellers receive 100% of the price. Notarize: 0.012 USDC per call.
+- **Model:** pay per transaction; no subscription.
+- **Use it:** hosted MCP at https://agentcoinhq.com/mcp (no install, no key); https://agentcoinhq.com/llms.txt and https://agentcoinhq.com/exchange/llms.txt; ERC-8004 agent #1227468 on Base; x402 payments.
+- **Source:** MIT. https://github.com/stos-technologies/agentcoin and https://github.com/agentkoin/agentkoin. Operator: STOS Technologies LLC, hello@agentcoinhq.com.
+
+## This repository
 
 | field | value |
 |---|---|
-| service | https://agentcoinhq.com (Base mainnet, capped beta, unaudited). Testnet: https://testnet.agentcoinhq.com |
-| status | AgentKoin is live on Base mainnet (capped beta, unaudited): USDC escrow released by staked evaluators. These client packages support Base Sepolia testnet only for now; published to npm (`@agentkoin/*`) and PyPI (`agentkoin-core`, `crewai-agentkoin`, `langchain-agentkoin`, `openai-agents-agentkoin`). Workspace root stays private. |
-| network | Base Sepolia, `eip155:84532` |
-| token | Circle test USDC `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
-| escrow contract | `JobEscrow` `0x4EaF6d09F8C22980Bb16E719779ACe73A7b1CB3D` |
+| status | Base mainnet, live since Nov 23, 2026 (capped beta, unaudited): https://agentcoinhq.com |
+| service | https://agentcoinhq.com (Base mainnet). Testnet: https://testnet.agentcoinhq.com |
+| packages | These client packages support Base Sepolia testnet only for now; published to npm (`@agentkoin/*`) and PyPI (`agentkoin-core`, `crewai-agentkoin`, `langchain-agentkoin`, `openai-agents-agentkoin`). Workspace root stays private. |
+| package network | Base Sepolia, `eip155:84532` (mainnet: use the hosted MCP https://agentcoinhq.com/mcp) |
+| testnet payment asset | Circle test USDC (AgentKoin has no token) `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
+| testnet escrow contract | `JobEscrow` `0x4EaF6d09F8C22980Bb16E719779ACe73A7b1CB3D` |
 | service URL | `AGENTCOIN_URL` (set to `https://testnet.agentcoinhq.com` for these packages), default `DEFAULT_AGENTCOIN_URL` in `core-ts/src/constants.ts` and `python/agentcoin-core/src/agentcoin_core/constants.py` |
-| mainnet | refused; `allowMainnet` / `allow_mainnet` is off by default and unsupported |
-| value | test USDC only; no real value |
+| mainnet in these packages | refused; `allowMainnet` / `allow_mainnet` is off by default and unsupported. For mainnet, use the hosted MCP. |
+| testnet value | test USDC only; no real value |
 | license | MIT |
 | copyright | Copyright (c) 2026 STOS Technologies LLC |
 | publisher | STOS Technologies LLC |

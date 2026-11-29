@@ -1,6 +1,6 @@
 # Contributing
 
-This repository holds AgentKoin (formerly AgentCoin) client libraries and framework plugins, published to npm (`@agentkoin/*`) and PyPI (`agentkoin-core` and the framework packages) with Base Sepolia testnet defaults. The workspace root package stays private and is not published.
+This repository holds AgentKoin client libraries and framework plugins, published to npm (`@agentkoin/*`) and PyPI (`agentkoin-core` and the framework packages) with Base Sepolia testnet defaults. The workspace root package stays private and is not published.
 
 ## Build and test
 

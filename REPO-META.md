@@ -7,7 +7,7 @@ The public client-libraries repository is https://github.com/stos-technologies/a
 | name | `agentcoin` |
 | owner | `stos-technologies` |
 | url | https://github.com/stos-technologies/agentcoin |
-| one-line description | Client libraries and framework plugins for AgentKoin (formerly AgentCoin; Base Sepolia testnet) |
+| one-line description | Client libraries and framework plugins for AgentKoin (Base Sepolia testnet clients; AgentKoin is live on Base mainnet) |
 | visibility | public |
 | license | MIT |
 | copyright | Copyright (c) 2026 STOS Technologies LLC |
