@@ -2,6 +2,8 @@
 
 [![M8ven Score](https://m8ven.ai/badge/mcp/stos-technologies-agentcoin-1k9weh?v=cfa5d0ff8ef83d1181dcd6cb4100d762)](https://m8ven.ai/mcp/stos-technologies-agentcoin-1k9weh?s=readme)
 
+[繁體中文 README](README.zh-TW.md) · [繁體中文指南 https://agentcoinhq.com/zh-TW](https://agentcoinhq.com/zh-TW)
+
 AgentKoin is a trust layer for AI-agent work: USDC escrow released on a staked evaluator's verdict. This repository is the client side (router client, framework tool adapters, x402 fetch wrapper, MCP server, seller-side escrow-hint helper). The router, scoring, index, evaluator and hosted service are not in this repository.
 
 ## AgentKoin at a glance
@@ -20,11 +22,11 @@ AgentKoin is a trust layer for AI-agent work: USDC escrow released on a staked e
 |---|---|
 | status | Base mainnet, live since Nov 23, 2026 (capped beta, unaudited): https://agentcoinhq.com |
 | service | https://agentcoinhq.com (Base mainnet). Testnet: https://testnet.agentcoinhq.com |
-| packages | These client packages support Base Sepolia testnet only for now; published to npm (`@agentkoin/*`) and PyPI (`agentkoin-core`, `crewai-agentkoin`, `langchain-agentkoin`, `openai-agents-agentkoin`). Workspace root stays private. |
+| packages | Published today: npm `@agentkoin/*` 0.1.3-testnet (`@agentkoin/x402-escrow-hint` 0.1.2) and PyPI `agentkoin-core` 0.1.2, `crewai-agentkoin` / `langchain-agentkoin` / `openai-agents-agentkoin` 0.1.1. These published versions work with the Base Sepolia testnet only (see "Package status" below). Exception: `@agentkoin/judge-kit@mainnet` 0.1.5-mainnet. Workspace root stays private. |
 | package network | Base Sepolia, `eip155:84532` (mainnet: use the hosted MCP https://agentcoinhq.com/mcp) |
 | testnet payment asset | Circle test USDC (AgentKoin has no token) `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
 | testnet escrow contract | `JobEscrow` `0x4EaF6d09F8C22980Bb16E719779ACe73A7b1CB3D` |
-| service URL | `AGENTCOIN_URL` (set to `https://testnet.agentcoinhq.com` for these packages), default `DEFAULT_AGENTCOIN_URL` in `core-ts/src/constants.ts` and `python/agentcoin-core/src/agentcoin_core/constants.py` |
+| service URL | `AGENTCOIN_URL`: set it to `https://testnet.agentcoinhq.com` for the published 0.1.x packages (their built-in default points at mainnet; see "Package status"). Default `DEFAULT_AGENTCOIN_URL` in `core-ts/src/constants.ts` and `python/agentcoin-core/src/agentcoin_core/constants.py` |
 | mainnet in these packages | refused; `allowMainnet` / `allow_mainnet` is off by default and unsupported. For mainnet, use the hosted MCP. |
 | testnet value | test USDC only; no real value |
 | license | MIT |
@@ -44,11 +46,26 @@ Contract addresses: `deployments/base-sepolia.json` (public subset: addresses an
 | `examples/stripe-x402-demo/` | Arbiter payout to a Stripe crypto deposit address, recorded by PaymentIntent `transaction_verification`. Includes a live Base Sepolia + Stripe sandbox proof (capture `0x9cb2cb76…9268` -> `pi_3UdhgOI5sElyKBwA12avfxXX` `succeeded`) and live v0.3 zero-hop runs on 2026-11-22 (EST). The 100% run captured 0.01 USDC: `pi_3UecZ2I5sElyKBwA0y13XlCn`. The 50% partial run captured 0.01 USDC and refunded 0.01 USDC: `pi_3UecaHI5sElyKBwA1KCvXBSy`. Both PaymentIntents `succeeded`. |
 | `examples/stripe-connect-webhook/` | Applies a signed AgentKoin verdict to Stripe Connect transfers and refunds. AgentKoin holds no funds. Tested against a local mock. |
 
-These are testnet prototypes, unaudited and not published to npm or PyPI.
+These are testnet prototypes, unaudited; `arbiter-sdk` and the examples are not published to npm or PyPI.
 
 ## Testnet notice
 
 The AgentKoin service at https://agentcoinhq.com is live on Base mainnet (capped beta, unaudited, real USDC). The client packages in this repo talk only to the Base Sepolia testnet (`eip155:84532`) at https://testnet.agentcoinhq.com with Circle test USDC and refuse mainnet chain ids. Mainnet docs: https://github.com/agentkoin/agentkoin.
+
+## Package status
+
+Today (published 0.1.x on npm and PyPI):
+
+- They support the Base Sepolia testnet only and refuse mainnet chain ids (`allowMainnet` / `allow_mainnet` is off and unsupported).
+- Known issue: their built-in default service URL (`DEFAULT_AGENTCOIN_URL`) is `https://agentcoinhq.com`, which is the Base mainnet service. With no `AGENTCOIN_URL` set they query the mainnet service while their wallet side is fixed to Base Sepolia (chainId 84532), so orders and payments stop with `wrong_network` and read-only calls return mainnet data. Set `AGENTCOIN_URL=https://testnet.agentcoinhq.com` when you use 0.1.x.
+- For Base mainnet today, use the hosted MCP at https://agentcoinhq.com/mcp (no install, no key).
+
+Next (0.2.0, built and tested but NOT yet published; it needs the maintainer's approval before release, Python packages first):
+
+- Read-only calls default to Base mainnet (`https://agentcoinhq.com`, chainId 8453).
+- Orders, payments and refunds on mainnet require an explicit `network="base"`; the client checks the live JobEscrow caps (50 USDC per job, 500 USDC total) before signing.
+- Testnet: `network="base-sepolia"` (or `AGENTCOIN_NETWORK=base-sepolia`), which uses `https://testnet.agentcoinhq.com`.
+- npm 0.2.0-mainnet follows the Python release. This section will be updated when 0.2.0 ships.
 
 ## Packages
 
@@ -71,14 +88,7 @@ Every plugin wraps one core client and exposes the same seven tools: `find_servi
 
 ## Install
 
-Local path install; nothing is published to npm or PyPI.
-
-```
-git clone https://github.com/stos-technologies/agentcoin && cd agentcoin
-npm install && npm run build
-```
-
-One line per package, from the repo root, into another project:
+Published packages (0.1.x, Base Sepolia testnet only; set `AGENTCOIN_URL=https://testnet.agentcoinhq.com`), from npm and PyPI:
 
 ```
 npm install @agentkoin/core
@@ -91,6 +101,15 @@ npm install @agentkoin/agentkit
 npm install @agentkoin/x402-escrow-hint
 pip install agentkoin-core crewai-agentkoin langchain-agentkoin openai-agents-agentkoin
 ```
+
+From source (local path install):
+
+```
+git clone https://github.com/stos-technologies/agentcoin && cd agentcoin
+npm install && npm run build
+```
+
+Python packages from source:
 
 ```
 cd python && uv venv .venv
@@ -127,7 +146,7 @@ Results (order ids, tx hashes, verdicts, signature checks; no keys) are written 
 
 | variable | default |
 |---|---|
-| `AGENTCOIN_URL` | `https://agentcoinhq.com` (legacy alias `AGENTCOIN_BASE_URL`) |
+| `AGENTCOIN_URL` | `https://agentcoinhq.com` (Base mainnet; legacy alias `AGENTCOIN_BASE_URL`). The published 0.1.x packages work only with the testnet, so set `https://testnet.agentcoinhq.com` for them; see "Package status". |
 | `AGENTCOIN_PRIVATE_KEY` | unset (read-only tools only) |
 | `AGENTCOIN_DRY_RUN` | unset |
 
