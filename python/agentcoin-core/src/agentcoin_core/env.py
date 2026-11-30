@@ -7,13 +7,17 @@ from .constants import agentcoin_url
 
 
 def from_env(env: dict | None = None, **overrides) -> AgentCoin:
-    """AGENTCOIN_PRIVATE_KEY (optional; read-only without it), AGENTCOIN_URL (legacy alias AGENTCOIN_BASE_URL), AGENTCOIN_CHAIN_ID (default 84532), AGENTCOIN_RPC_URL,
-    AGENTCOIN_MAX_PAYMENT (USDC base units), AGENTCOIN_ALLOWED_SERVICE_IDS (comma-separated), AGENTCOIN_ORIGIN."""
+    """AGENTCOIN_NETWORK (base | base-sepolia; base = Base mainnet opt-in; unset = Base mainnet reads only), AGENTCOIN_PRIVATE_KEY
+    (optional; read-only without it), AGENTCOIN_URL (legacy alias AGENTCOIN_BASE_URL; default: the network's service URL),
+    AGENTCOIN_CHAIN_ID (legacy; 84532 selects base-sepolia), AGENTCOIN_RPC_URL, AGENTCOIN_MAX_PAYMENT (USDC base units),
+    AGENTCOIN_ALLOWED_SERVICE_IDS (comma-separated), AGENTCOIN_ORIGIN."""
     e = os.environ if env is None else env
     kw: dict = {}
     if e.get("AGENTCOIN_PRIVATE_KEY"):
         kw["private_key"] = e["AGENTCOIN_PRIVATE_KEY"]
-    kw["base_url"] = agentcoin_url(e)
+    if e.get("AGENTCOIN_URL") or e.get("AGENTCOIN_BASE_URL"):
+        kw["base_url"] = agentcoin_url(e)
+    kw["env"] = e
     if e.get("AGENTCOIN_CHAIN_ID"):
         kw["chain_id"] = int(e["AGENTCOIN_CHAIN_ID"])
     if e.get("AGENTCOIN_RPC_URL"):

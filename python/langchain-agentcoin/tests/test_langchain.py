@@ -12,7 +12,7 @@ def test_tools_and_schemas():
     tools = agentcoin_tools(c)
     assert [t.name for t in tools] == ["find_service", "route_task", "place_order", "get_order", "claim_listing", "verify", "refund"]
     po = next(t for t in tools if t.name == "place_order")
-    assert po.args_schema["required"] == ["serviceId"] and "mode" in po.args
+    assert po.args_schema["required"] == ["serviceId", "mode"] and "mode" in po.args
     assert [t.name for t in agentcoin_tools(c, read_only=True)] == ["find_service", "route_task", "get_order", "verify"]
 
 
@@ -21,7 +21,7 @@ def test_invoke_find_order_verify():
     t = {x.name: x for x in agentcoin_tools(c)}
     f = json.loads(t["find_service"].invoke({"q": "notary"}))
     assert any(r["id"] == SERVICE_ID for r in f["results"])
-    o = json.loads(t["place_order"].invoke({"serviceId": SERVICE_ID, "body": BODY}))
+    o = json.loads(t["place_order"].invoke({"serviceId": SERVICE_ID, "mode": "direct", "body": BODY}))
     assert o["orderId"].startswith("ord_") and o["testnet"] is True
     v = json.loads(t["verify"].invoke({"serviceId": SERVICE_ID, "orderId": o["orderId"]}))
     assert v["service"]["checks"]["signatureValid"] and v["order"]["verdict"] == "delivered"
@@ -49,4 +49,4 @@ def test_async_and_errors():
 
     _, c = mock_client(allowed_service_ids=["svc_only"])
     po = next(t for t in agentcoin_tools(c) if t.name == "place_order")
-    assert json.loads(asyncio.run(po.ainvoke({"serviceId": SERVICE_ID})))["error"] == "service_not_allowed"
+    assert json.loads(asyncio.run(po.ainvoke({"serviceId": SERVICE_ID, "mode": "direct"})))["error"] == "service_not_allowed"

@@ -1,7 +1,7 @@
-"""Seller-side x402 v2 extension advertising escrow via AgentCoin (Base Sepolia only).
+"""Seller-side x402 v2 extension advertising escrow via AgentKoin (Base Sepolia testnet values; a Base mainnet hint is not in 0.2.0).
 
 A seller attaches it to ITS OWN 402 PaymentRequired body: ``body = with_escrow_hint(body, provider="0x...")``.
-``accepts`` is never changed and the input dict is never mutated. The AgentCoin router does not inject this
+``accepts`` is never changed and the input dict is never mutated. The AgentKoin router does not inject this
 into proxied or third-party responses. Mirrors x402-escrow-hint/index.mjs; values from
 deployments/base-sepolia.json and src/JobEscrow.sol.
 """
@@ -19,7 +19,7 @@ HINT_VERSION = "agentcoin-escrow-hint/v1"
 BASE_SEPOLIA_ESCROW: Mapping[str, Any] = {
     "network": "eip155:84532",
     "chainId": 84532,
-    "routerUrl": agentcoin_url(),
+    "routerUrl": agentcoin_url(network="base-sepolia"),
     "escrowContract": "0x4EaF6d09F8C22980Bb16E719779ACe73A7b1CB3D",
     "evaluatorRegistry": "0x30576DE005df028D1947C56dEcc85a2a5612036a",
     "token": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",

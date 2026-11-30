@@ -1,4 +1,4 @@
-"""RFC 8785 canonical JSON, keccak256 over it, and AgentCoin EIP-191 document verification."""
+"""RFC 8785 canonical JSON, keccak256 over it, and AgentKoin EIP-191 document verification."""
 from __future__ import annotations
 
 import rfc8785

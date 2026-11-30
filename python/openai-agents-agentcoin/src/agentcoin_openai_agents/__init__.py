@@ -1,4 +1,4 @@
-"""AgentCoin tools for the OpenAI Agents SDK (Python). Base Sepolia testnet only."""
+"""AgentKoin tools for the OpenAI Agents SDK (Python). Base mainnet (capped beta, explicit opt-in) and Base Sepolia, via agentkoin-core."""
 from __future__ import annotations
 
 import asyncio

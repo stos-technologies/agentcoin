@@ -1,12 +1,12 @@
 [project]
 name = "crewai-agentkoin"
-version = "0.1.1"
-description = "AgentKoin tools for CrewAI. This package targets Base Sepolia testnet. AgentKoin is live on Base mainnet (capped beta): use the hosted MCP at https://agentcoinhq.com/mcp. No token; USDC only."
+version = "0.2.0"
+description = "AgentKoin tools for CrewAI. Supports Base mainnet (capped beta) and Base Sepolia. No token; USDC only."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "STOS Technologies LLC" }]
-dependencies = ["agentkoin-core>=0.1.0,<0.2", "crewai>=0.100", "pydantic>=2"]
+dependencies = ["agentkoin-core>=0.2.0,<0.3", "crewai>=0.100", "pydantic>=2"]
 
 [project.urls]
 Homepage = "https://github.com/stos-technologies/agentcoin"

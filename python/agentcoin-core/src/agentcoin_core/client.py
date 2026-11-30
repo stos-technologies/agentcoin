@@ -1,5 +1,9 @@
-"""AgentCoin router client (Python). Same flow and guards as @agentkoin/core:
-find_service / route_task -> place_order -> pay (direct x402 exact, or escrow) -> get_order / wait_for_verdict -> verify."""
+"""AgentKoin router client (Python). Same flow and guards as @agentkoin/core:
+find_service / route_task -> place_order -> pay (direct x402 exact, or escrow) -> get_order / wait_for_verdict -> verify.
+
+Networks: Base mainnet (network="base", chainId 8453, capped beta) and Base Sepolia testnet (network="base-sepolia", 84532).
+Reads work on either. Orders and payments on Base mainnet need an explicit opt-in (network="base" or AGENTCOIN_NETWORK=base)
+and pass a live cap check (JobEscrow maxPerJob / maxTotalLocked) before anything is signed."""
 from __future__ import annotations
 
 import json
@@ -15,7 +19,10 @@ from eth_utils import keccak, to_checksum_address
 
 from .canonical import keccak_jcs, verify_eip191_document
 from .chain import Chain, Web3Chain
-from .constants import agentcoin_url, BASE_SEPOLIA, DEFAULT_MAX_PAYMENT, ESCROW_STATES, GET_JOB_FIELDS, GET_JOB_OUTPUT, MAINNET_CHAIN_IDS
+import math
+import os
+
+from .constants import agentcoin_url, BASE, BASE_SEPOLIA, DEFAULT_MAX_PAYMENT, DEFAULT_NETWORK, ESCROW_STATES, GET_JOB_FIELDS, GET_JOB_OUTPUT, MAINNET_CHAIN_IDS, NETWORKS, NETWORK_BY_CHAIN_ID
 from .errors import AgentCoinError
 from .x402 import escrow_payment_header, parse402, read_payment_response, sign_exact_payment
 
@@ -27,15 +34,38 @@ def _sel(sig: str) -> str:
 SEL_APPROVE = _sel("approve(address,uint256)")
 SEL_CREATE_AND_FUND_FOR = _sel("createAndFundFor(address,address,address,uint256,uint64,bytes32)")
 SEL = {n: _sel(f"{n}(uint256)") for n in ("cancel", "claimRefund", "timeoutRelease", "finalize", "getJob")}
+SEL_CAPS = {n: _sel(f"{n}()") for n in ("maxPerJob", "maxTotalLocked", "totalLocked")}
+MODES = ("escrow", "direct")
 TOPIC_JOB_CREATED = "0x" + keccak(text="JobCreated(uint256,address,address,address,uint256,uint64,bytes32,uint32)").hex()
 _HEX64 = re.compile(r"^0x[0-9a-fA-F]{64}$")
 
 
 def assert_chain_allowed(chain_id: int, allow_mainnet: bool = False) -> None:
+    """Base mainnet (8453) is allowed with allow_mainnet=True (set by network="base"). Other mainnets are always refused."""
     if not isinstance(chain_id, int) or chain_id <= 0:
         raise AgentCoinError("bad_chain", f"invalid chainId {chain_id}")
-    if chain_id in MAINNET_CHAIN_IDS and not allow_mainnet:
-        raise AgentCoinError("mainnet_refused", f"chainId {chain_id} is a mainnet; AgentCoin v0.1 plugins run on Base Sepolia (84532) only. allow_mainnet is unsupported.")
+    if chain_id in MAINNET_CHAIN_IDS and chain_id != BASE["chain_id"]:
+        raise AgentCoinError("mainnet_refused", f"chainId {chain_id} is not supported; AgentKoin runs on Base mainnet (8453) and Base Sepolia (84532).")
+    if chain_id == BASE["chain_id"] and not allow_mainnet:
+        raise AgentCoinError("mainnet_refused", "chainId 8453 is Base mainnet (real USDC). Opt in with network=\"base\" (or AGENTCOIN_NETWORK=base); use network=\"base-sepolia\" for testnet.")
+
+
+def resolve_network(network: str | None = None, chain_id: int | None = None, env=None) -> tuple[dict | None, bool]:
+    """Returns (network table or None for a custom chain, explicit). explicit is True when the network came from the
+    network argument or AGENTCOIN_NETWORK, which is what opts in to orders and payments on Base mainnet."""
+    e = os.environ if env is None else env
+    name = network or e.get("AGENTCOIN_NETWORK") or None
+    if name is not None:
+        if name not in NETWORKS:
+            raise AgentCoinError("bad_network", f"unknown network {name!r}; use \"base\" (Base mainnet) or \"base-sepolia\" (testnet)")
+        net = NETWORKS[name]
+        if chain_id is not None and chain_id != net["chain_id"]:
+            raise AgentCoinError("bad_chain", f"chainId {chain_id} does not match network {name} ({net['chain_id']})")
+        return net, True
+    if chain_id is not None:
+        assert_chain_allowed(chain_id, False)
+        return NETWORK_BY_CHAIN_ID.get(chain_id), chain_id == BASE_SEPOLIA["chain_id"]
+    return NETWORKS[DEFAULT_NETWORK], False
 
 
 def _decode_body(b: bytes):
@@ -69,28 +99,44 @@ class PayResult:
 
 
 class AgentCoin:
-    def __init__(self, *, base_url: str | None = None, chain_id: int = BASE_SEPOLIA["chain_id"], private_key: str | None = None, account=None,
+    def __init__(self, *, network: str | None = None, base_url: str | None = None, chain_id: int | None = None, private_key: str | None = None, account=None,
                  rpc_url: str | None = None, max_payment: int | str = DEFAULT_MAX_PAYMENT, allowed_service_ids: list[str] | None = None,
                  origin: str | None = None, allow_mainnet: bool = False, usdc: str | None = None, escrow: str | None = None,
-                 http: httpx.Client | None = None, chain: Chain | None = None, poll_interval: float = 15.0, verdict_timeout: float = 600.0):
-        """allow_mainnet is unsupported in v0.1 (default False); the hosted router serves eip155:84532 only."""
-        assert_chain_allowed(chain_id, allow_mainnet)
-        if chain_id != BASE_SEPOLIA["chain_id"] and not usdc:
-            raise AgentCoinError("bad_chain", f"no USDC address known for chainId {chain_id}; pass usdc")
-        self.chain_id = chain_id
-        self.caip2 = f"eip155:{chain_id}"
-        self.base_url = (base_url or agentcoin_url()).rstrip("/")
+                 http: httpx.Client | None = None, chain: Chain | None = None, poll_interval: float = 15.0, verdict_timeout: float = 600.0,
+                 env=None):
+        """network: "base" (Base mainnet, real USDC, capped beta) or "base-sepolia" (testnet). Default: AGENTCOIN_NETWORK, else
+        "base" for reads only. Orders and payments on Base mainnet need network="base" (or AGENTCOIN_NETWORK=base) given explicitly.
+        allow_mainnet is kept for 0.1 callers: with chain_id=8453 it is the same opt-in as network="base"."""
+        if allow_mainnet and chain_id == BASE["chain_id"] and network is None:
+            network = "base"
+        net, explicit = resolve_network(network, chain_id, env)
+        cid = net["chain_id"] if net else chain_id
+        if net is None and not usdc:
+            raise AgentCoinError("bad_chain", f"no USDC address known for chainId {cid}; pass usdc")
+        self.net = net or {"name": f"eip155:{cid}", "chain_id": cid, "testnet": True, "rpc_url": None, "usdc": usdc, "escrow": escrow,
+                           "usdc_eip712": BASE_SEPOLIA["usdc_eip712"], "operator_signer": BASE_SEPOLIA["operator_signer"], "router_url": None}
+        self.network = self.net["name"]
+        self.mainnet = cid == BASE["chain_id"]
+        #: True when Base mainnet orders/payments are allowed (explicit network="base"). Always True on testnet.
+        self.mainnet_opt_in = explicit if self.mainnet else True
+        self.chain_id = cid
+        self.caip2 = f"eip155:{cid}"
+        self.base_url = (base_url or agentcoin_url({k: v for k, v in (os.environ if env is None else env).items() if k in ("AGENTCOIN_URL", "AGENTCOIN_BASE_URL")}, self.network if net else None)).rstrip("/")
         self.account = account or (Account.from_key(private_key) if private_key else None)
         self.max_payment = int(max_payment)
         self.allowed_service_ids = set(allowed_service_ids) if allowed_service_ids else None
         self.origin = origin
-        self.usdc = _cs(usdc or BASE_SEPOLIA["usdc"])
-        self.escrow = _cs(escrow or BASE_SEPOLIA["escrow"])
+        self.usdc = _cs(usdc or self.net["usdc"])
+        self.escrow = _cs(escrow or self.net["escrow"])
         self.http = http or httpx.Client(timeout=httpx.Timeout(300, connect=15), follow_redirects=False)
-        self._rpc_url = rpc_url or BASE_SEPOLIA["rpc_url"]
+        self._rpc_url = rpc_url or self.net["rpc_url"]
         self._chain = chain
         self.poll_interval = poll_interval
         self.verdict_timeout = verdict_timeout
+
+    @property
+    def testnet(self) -> bool:
+        return not self.mainnet
 
     @property
     def address(self) -> str | None:
@@ -131,7 +177,10 @@ class AgentCoin:
             body["budget"] = str(budget)
         return self.api("POST", "/v1/route", body)
 
-    def place_order(self, service_id: str, skill_id: str | None = None, mode: str = "direct", deadline_seconds: int | None = None) -> dict:
+    def place_order(self, service_id: str, skill_id: str | None = None, mode: str | None = None, deadline_seconds: int | None = None) -> dict:
+        """mode is required: "escrow" (JobEscrow, evaluator verdict, refund path) or "direct" (x402 exact, no refund through AgentKoin)."""
+        self.assert_mode(mode)
+        self.assert_mainnet_opt_in("placing an order")
         self.assert_service_allowed(service_id)
         if mode == "escrow":
             self._need_account("escrow orders")
@@ -180,7 +229,7 @@ class AgentCoin:
         score, ev = rep.get("score"), rep.get("evidence")
         sig = verify_eip191_document(score) if score else {"valid": False, "reason": "no score"}
         root_ok = bool(isinstance(ev, list) and score and score.get("evidenceRoot") and keccak_jcs(ev) == score["evidenceRoot"])
-        is_op = bool(sig.get("signer")) and _cs(sig["signer"]) == _cs(BASE_SEPOLIA["operator_signer"])
+        is_op = bool(sig.get("signer")) and _cs(sig["signer"]) == _cs(self.net["operator_signer"])
         return {"serviceId": service_id, "score": score, "evidenceCount": len(ev) if isinstance(ev, list) else 0,
                 "checks": {"signatureValid": sig["valid"], "signer": sig.get("signer"), "signerIsOperator": is_op, "evidenceRootMatches": root_ok}, "evidence": ev}
 
@@ -188,7 +237,7 @@ class AgentCoin:
         if not record:
             return {"valid": False, "reason": "no delivery record"}
         r = verify_eip191_document(record)
-        return {**r, "signerIsOperator": bool(r.get("signer")) and _cs(r["signer"]) == _cs(BASE_SEPOLIA["operator_signer"])}
+        return {**r, "signerIsOperator": bool(r.get("signer")) and _cs(r["signer"]) == _cs(self.net["operator_signer"])}
 
     def mcp_call(self, name: str, args: dict) -> dict:
         r = self.http.post(self.base_url + "/mcp", headers={"accept": "application/json, text/event-stream"}, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}})
@@ -223,7 +272,86 @@ class AgentCoin:
             raise AgentCoinError("bad_args", "service_id, order_id, document or evaluator required")
         return out
 
+    # ---------------------------------------------------------------- live fees and caps (read-only)
+    def quote(self, amount: int | str | None = None) -> dict:
+        """GET /v1/quote: on-chain JobEscrow config (feeBps, evaluatorFeeBps, windows, contracts) for the service's network."""
+        return self.api("GET", "/v1/quote" + (f"?amount={int(amount)}" if amount is not None else ""))
+
+    def exchange_manifest(self) -> dict:
+        """GET /.well-known/agentcoin-exchange.json (Exchange fees, modes, contracts)."""
+        return self.api("GET", "/.well-known/agentcoin-exchange.json")
+
+    def fees(self) -> dict:
+        """Live fees: protocol fees from /v1/quote and the Exchange fee schedule (fees.exchangeFee) from the manifest. Nothing hardcoded."""
+        q = self.quote()
+        m = self.exchange_manifest()
+        self._assert_service_network(q.get("chainId"), "quote")
+        ex = (m.get("fees") or {}).get("exchangeFee")
+        return {"network": self.caip2, "protocol": {"feeBps": q.get("feeBps"), "evaluatorFeeBps": q.get("evaluatorFeeBps"), "source": "/v1/quote"},
+                "exchange": ex, "exchangeSource": "/.well-known/agentcoin-exchange.json fees.exchangeFee"}
+
+    @staticmethod
+    def exchange_fee(price: int | str, mode: str, exchange_fee: dict) -> int:
+        """Exchange buyer fee in USDC base units for a price and mode, from a live fees.exchangeFee schedule:
+        max(ceil(price * bps / 10000), min), capped when the schedule has a cap. Waivers, credits and first-job-free are applied by the service."""
+        if mode not in MODES:
+            raise AgentCoinError("bad_mode", f"mode must be one of {MODES}")
+        by = (exchange_fee.get("byMode") or {}).get(mode) or {}
+        bps = int(by.get("bps", (exchange_fee.get("bps") or {}).get(mode)))
+        mn = int(by.get("min", exchange_fee.get("min") or 0))
+        cap = by.get("cap", exchange_fee.get("cap"))
+        fee = max(math.ceil(int(price) * bps / 10000), mn)
+        return min(fee, int(cap)) if cap is not None else fee
+
+    def caps(self) -> dict:
+        """Live JobEscrow caps in USDC base units: maxPerJob, maxTotalLocked, totalLocked. From /v1/quote when the service reports
+        them, else read on chain (eth_call, no transaction)."""
+        q = self.quote()
+        self._assert_service_network(q.get("chainId"), "quote")
+        qc = (q.get("contracts") or {})
+        if qc.get("escrow") and _cs(qc["escrow"]) != self.escrow:
+            raise AgentCoinError("wrong_escrow", f"service escrow {qc['escrow']} != {self.escrow}")
+        c = q.get("caps") if isinstance(q.get("caps"), dict) else {}
+        out = {}
+        for k in ("maxPerJob", "maxTotalLocked", "totalLocked"):
+            if c.get(k) is not None:
+                out[k] = int(c[k])
+            else:
+                (v,) = abi_decode(["uint256"], self.chain.call(self.escrow, "0x" + SEL_CAPS[k]))
+                out[k] = int(v)
+        out["source"] = "/v1/quote" if c else "JobEscrow (eth_call)"
+        return out
+
+    def assert_within_caps(self, amount: int | str, escrow: bool) -> dict:
+        """Base mainnet pre-sign check: amount <= maxPerJob, and for escrow totalLocked + amount <= maxTotalLocked. Fails closed."""
+        try:
+            caps = self.caps()
+        except AgentCoinError:
+            raise
+        except Exception as e:
+            raise AgentCoinError("caps_unavailable", f"could not read live Base mainnet caps; refusing to sign: {e}")
+        a = int(amount)
+        if a > caps["maxPerJob"]:
+            raise AgentCoinError("over_cap", f"amount {a} > maxPerJob {caps['maxPerJob']} (Base mainnet capped beta)", caps)
+        if escrow and caps["totalLocked"] + a > caps["maxTotalLocked"]:
+            raise AgentCoinError("over_cap", f"totalLocked {caps['totalLocked']} + {a} > maxTotalLocked {caps['maxTotalLocked']} (Base mainnet capped beta)", caps)
+        return caps
+
+    def _assert_service_network(self, chain_id, what: str) -> None:
+        if chain_id is not None and int(chain_id) != self.chain_id:
+            raise AgentCoinError("wrong_network", f"service {what} is for chainId {chain_id}, client is on {self.chain_id} ({self.base_url})")
+
     # ---------------------------------------------------------------- guards
+    @staticmethod
+    def assert_mode(mode) -> None:
+        if mode not in MODES:
+            raise AgentCoinError("mode_required", f"mode is required: \"escrow\" (JobEscrow, evaluator verdict, refund path) or \"direct\" (x402 exact payment, no refund through AgentKoin); got {mode!r}")
+
+    def assert_mainnet_opt_in(self, what: str = "this call") -> None:
+        if self.mainnet and not self.mainnet_opt_in:
+            raise AgentCoinError("mainnet_opt_in_required", f"{what} on Base mainnet moves real USDC. Opt in with AgentCoin(network=\"base\") or AGENTCOIN_NETWORK=base; "
+                                 "use network=\"base-sepolia\" for testnet. Reads (find_service, route_task, get_order, verify, quote, fees) work without opt-in.")
+
     def assert_service_allowed(self, service_id: str) -> None:
         if self.allowed_service_ids is not None and service_id not in self.allowed_service_ids:
             raise AgentCoinError("service_not_allowed", f"serviceId {service_id} is not in allowed_service_ids")
@@ -239,6 +367,7 @@ class AgentCoin:
     # ---------------------------------------------------------------- payment
     def pay_direct(self, order: dict, body=None, method: str | None = None, url: str | None = None, headers: dict | None = None) -> PayResult:
         self._need_account()
+        self.assert_mainnet_opt_in("paying")
         if order.get("mode") != "direct":
             raise AgentCoinError("bad_order", "pay_direct needs a direct order")
         self.assert_service_allowed(order["serviceId"])
@@ -265,8 +394,10 @@ class AgentCoin:
             raise AgentCoinError("payto_mismatch", f"seller payTo {req.pay_to} != indexed payTo {routed['payTo']}")
         if int(req.amount) != int(routed["amount"]):
             raise AgentCoinError("amount_mismatch", f"seller amount {req.amount} != quoted {routed['amount']}")
-        hn, hv = sign_exact_payment(self.account, req, parsed, chain_id=self.chain_id, token_name=BASE_SEPOLIA["usdc_eip712"]["name"],
-                                    token_version=BASE_SEPOLIA["usdc_eip712"]["version"], now_seconds=self.chain.block_timestamp())
+        if self.mainnet:
+            self.assert_within_caps(req.amount, escrow=False)
+        hn, hv = sign_exact_payment(self.account, req, parsed, chain_id=self.chain_id, token_name=self.net["usdc_eip712"]["name"],
+                                    token_version=self.net["usdc_eip712"]["version"], now_seconds=self.chain.block_timestamp())
         t = time.time()
         r2 = self.http.request(method, url, headers={**base_h, hn: hv}, content=content)
         latency_ms = int((time.time() - t) * 1000)
@@ -314,10 +445,13 @@ class AgentCoin:
     def pay_escrow(self, order: dict, body=None, headers: dict | None = None, seller_call: dict | None | bool = True) -> PayResult:
         """seller_call: True = use the order's sellerCall; dict {url, method} = override; None/False = skip the seller call."""
         self._need_account()
+        self.assert_mainnet_opt_in("paying")
         if order.get("mode") != "escrow":
             raise AgentCoinError("bad_order", "pay_escrow needs an escrow order")
         self.assert_service_allowed(order["serviceId"])
         self._check_escrow_txs(order)
+        if self.mainnet:
+            self.assert_within_caps(order["escrow"]["amount"], escrow=True)
         sent = []
         job_id = None
         for tx in order["transactions"]:
@@ -402,13 +536,16 @@ class AgentCoin:
             return {"jobId": jid, "state": st, "action": fn, "sent": False, "reason": f"simulation reverted: {e}"}
         if not send:
             return {"jobId": jid, "state": st, "action": fn, "sent": False, "reason": "send=False (simulation ok)"}
+        self.assert_mainnet_opt_in("sending a refund transaction")
         h = self.chain.send_transaction(self.account, self.escrow, data)
         rc = self.chain.wait_receipt(h)
         return {"jobId": jid, "state": st, "action": fn, "sent": True, "tx": h, "status": "success" if int(rc["status"]) == 1 else "reverted"}
 
-    def buy(self, service_id: str | None = None, task: str | None = None, budget: str | None = None, skill_id: str | None = None, mode: str = "direct",
+    def buy(self, service_id: str | None = None, task: str | None = None, budget: str | None = None, skill_id: str | None = None, mode: str | None = None,
             body=None, wait_for_verdict: bool = True, deadline_seconds: int | None = None) -> dict:
-        """(route | service_id) -> place_order -> pay -> (escrow: wait for verdict) -> verify. Candidates filtered by allowed_service_ids."""
+        """(route | service_id) -> place_order -> pay -> (escrow: wait for verdict) -> verify. Candidates filtered by allowed_service_ids. mode is required."""
+        self.assert_mode(mode)
+        self.assert_mainnet_opt_in("buying")
         route = None
         if not service_id:
             if not task:
@@ -427,4 +564,4 @@ class AgentCoin:
         return {"serviceId": service_id, "routedFrom": {"candidates": len(route.get("candidates") or [])} if route else None,
                 "order": {k: v for k, v in paid.summary().items() if k != "deliverable"}, "deliverable": paid.deliverable,
                 "final": {"status": final.get("status"), "verdict": final.get("verdict"), "deliverableHash": final.get("deliverableHash"), "jobState": job.get("stateName") or job.get("state")},
-                "verification": verification, "testnet": True}
+                "verification": verification, "network": self.caip2, "testnet": self.testnet}

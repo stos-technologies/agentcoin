@@ -1,4 +1,4 @@
-"""AgentCoin tools for CrewAI. Base Sepolia testnet only."""
+"""AgentKoin tools for CrewAI. Base mainnet (capped beta, explicit opt-in) and Base Sepolia, via agentkoin-core."""
 from __future__ import annotations
 
 from typing import Any
@@ -9,7 +9,7 @@ from crewai.tools import BaseTool
 
 
 class AgentCoinTool(BaseTool):
-    """One AgentCoin tool. Result is a JSON string."""
+    """One AgentKoin tool. Result is a JSON string."""
 
     client: Any = None
     tool_name: str = ""

@@ -1,4 +1,4 @@
-"""AgentCoin tools for LangChain / LangGraph (Python). Base Sepolia testnet only."""
+"""AgentKoin tools for LangChain / LangGraph (Python). Base mainnet (capped beta, explicit opt-in) and Base Sepolia, via agentkoin-core."""
 from __future__ import annotations
 
 import asyncio

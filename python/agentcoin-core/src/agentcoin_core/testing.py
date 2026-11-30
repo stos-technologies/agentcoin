@@ -1,4 +1,5 @@
-"""Mocked AgentCoin router + seller + chain for unit tests (no network). Used by the plugin test suites."""
+"""Mocked AgentKoin router + seller + chain for unit tests (no network). Used by the plugin test suites.
+MockRouter(net="base") mocks Base mainnet (8453) with live-shaped /v1/quote, Exchange manifest and JobEscrow caps."""
 from __future__ import annotations
 
 import json
@@ -11,8 +12,8 @@ from eth_account.messages import encode_defunct
 from eth_utils import keccak, to_checksum_address
 
 from .canonical import keccak_jcs
-from .client import SEL_APPROVE, SEL_CREATE_AND_FUND_FOR, TOPIC_JOB_CREATED, AgentCoin
-from .constants import BASE_SEPOLIA, GET_JOB_OUTPUT
+from .client import SEL_APPROVE, SEL_CAPS, SEL_CREATE_AND_FUND_FOR, TOPIC_JOB_CREATED, AgentCoin
+from .constants import BASE_SEPOLIA, GET_JOB_OUTPUT, NETWORKS
 from .x402 import AUTH_TYPES, b64, unb64
 
 BASE = "https://router.test"
@@ -22,12 +23,16 @@ PAY_TO = "0x6A32bC3Bb5eA1dc814f14E29e6f026535129A84f"
 PROVIDER = "0x745528C4E0CBdA5759175A660da06d0aaA72db7F"
 EVALUATOR = "0xfb0159725FB6169f676ebFd2FA0Ac2C3A184509a"
 SETTLE_TX = "0x" + "11" * 32
+#: Shape of fees.exchangeFee in /.well-known/agentcoin-exchange.json (values as served on Nov 30, 2026; tests only).
+EXCHANGE_FEE_FIXTURE = {"bps": {"escrow": 60, "direct": 80}, "min": "50000", "cap": None, "payer": "buyer", "unit": "USDC base units (6 decimals)",
+                        "byMode": {"escrow": {"bps": 60, "min": "50000", "cap": None}, "direct": {"bps": 80, "min": "50000", "cap": None}}}
 
 
 class FakeChain:
     def __init__(self, mock):
         self.m = mock
         self.sent: list[dict] = []
+        self.cap_reads: list[str] = []
         self.job = {"state": 2, "accepted": False, "deadline": 1893456000}
 
     def block_timestamp(self):
@@ -37,6 +42,12 @@ class FakeChain:
         if data[2:10] == keccak(text="getJob(uint256)")[:4].hex():
             tup = (self.m.buyer, PROVIDER, EVALUATOR, 1, self.job["state"], 0, self.job["accepted"], False, 0, self.job["deadline"], 0, 0, 0, int(self.m.amount), 0, 0, b"\x6b" * 32, b"\x00" * 32, b"\x00" * 32)
             return abi_encode([GET_JOB_OUTPUT], [tup])
+        for k, sel in SEL_CAPS.items():
+            if data[2:10] == sel:
+                if self.m.caps_unreadable:
+                    raise RuntimeError("rpc unavailable")
+                self.cap_reads.append(k)
+                return abi_encode(["uint256"], [int(self.m.caps[k])])
         if self.m.revert_simulation:
             raise RuntimeError("execution reverted")
         return b""
@@ -49,16 +60,22 @@ class FakeChain:
         logs = []
         if len(self.sent) == 2 and self.sent[1]["data"][2:10] == SEL_CREATE_AND_FUND_FOR:
             pad = lambda a: "0x" + "00" * 12 + a[2:].lower()
-            logs = [{"address": BASE_SEPOLIA["escrow"], "topics": [TOPIC_JOB_CREATED, "0x" + (42).to_bytes(32, "big").hex(), pad(self.m.buyer), pad(PROVIDER)], "data": "0x"}]
+            logs = [{"address": self.m.netcfg["escrow"], "topics": [TOPIC_JOB_CREATED, "0x" + (42).to_bytes(32, "big").hex(), pad(self.m.buyer), pad(PROVIDER)], "data": "0x"}]
         return {"status": 1, "logs": logs}
 
 
 class MockRouter:
-    def __init__(self, buyer: str, *, network="eip155:84532", asset=None, amount="10000", seller_pay_to=None, v1=False, tamper=None, escrow_offer=False, revert_simulation=False):
+    def __init__(self, buyer: str, *, net="base-sepolia", network=None, asset=None, amount="10000", seller_pay_to=None, v1=False, tamper=None, escrow_offer=False,
+                 revert_simulation=False, caps=None, quote_caps=None, caps_unreadable=False, quote_chain_id=None):
         self.buyer = to_checksum_address(buyer)
-        self.network, self.asset, self.amount = network, asset or BASE_SEPOLIA["usdc"], amount
+        self.netcfg = NETWORKS[net]
+        self.chain_id = self.netcfg["chain_id"]
+        self.network, self.asset, self.amount = network or self.netcfg["caip2"], asset or self.netcfg["usdc"], amount
+        # JobEscrow caps as on Base mainnet at launch: 50 USDC per job, 500 USDC total locked
+        self.caps = {"maxPerJob": 50_000_000, "maxTotalLocked": 500_000_000, "totalLocked": 0, **(caps or {})}
+        self.quote_caps, self.caps_unreadable, self.quote_chain_id = quote_caps, caps_unreadable, quote_chain_id
         self.seller_pay_to, self.v1, self.tamper, self.escrow_offer, self.revert_simulation = seller_pay_to, v1, tamper, escrow_offer, revert_simulation
-        self.req = {"scheme": "exact", "network": network, "amount": amount, "asset": self.asset, "payTo": PAY_TO, "maxTimeoutSeconds": 300, "extra": {"name": "USDC", "version": "2"}}
+        self.req = {"scheme": "exact", "network": self.network, "amount": amount, "asset": self.asset, "payTo": PAY_TO, "maxTimeoutSeconds": 300, "extra": dict(self.netcfg["usdc_eip712"])}
         self.score_key = Account.create()
         self.orders: dict = {}
         self.calls: list[dict] = []
@@ -113,6 +130,14 @@ class MockRouter:
             sig = Account.sign_message(encode_defunct(primitive=bytes.fromhex(d[2:])), self.score_key.key).signature.hex()
             score["signature"] = {"scheme": "eip191", "canonicalization": "RFC8785", "digest": "keccak256", "signer": self.score_key.address, "signedDigest": d, "value": sig if sig.startswith("0x") else "0x" + sig}
             return self._j(200, {"score": score, "evidence": evidence})
+        if p == "/v1/quote":
+            q = {"chainId": self.quote_chain_id or self.chain_id, "network": f"eip155:{self.quote_chain_id or self.chain_id}", "amount": (parse_qs(u.query).get("amount") or ["10000"])[0],
+                 "feeBps": 0, "evaluatorFeeBps": 0, "contracts": {"escrow": self.netcfg["escrow"], "token": self.netcfg["usdc"]}}
+            if self.quote_caps:
+                q["caps"] = self.quote_caps
+            return self._j(200, q)
+        if p == "/.well-known/agentcoin-exchange.json":
+            return self._j(200, {"chainId": self.chain_id, "fees": {"protocolFeeBps": 0, "evaluatorFeeBps": 0, "exchangeFee": EXCHANGE_FEE_FIXTURE}})
         if p == "/mcp":
             return self._j(200, {"jsonrpc": "2.0", "id": 1, "result": {"structuredContent": {"document": {"valid": True}}, "content": [{"type": "text", "text": "{}"}]}})
         return self._j(404, {"error": f"mock: no route {request.method} {p}"})
@@ -125,15 +150,15 @@ class MockRouter:
             a = pl["payload"]["authorization"]
             msg = {"from": a["from"], "to": a["to"], "value": int(a["value"]), "validAfter": int(a["validAfter"]), "validBefore": int(a["validBefore"]), "nonce": bytes.fromhex(a["nonce"][2:])}
             from eth_account.messages import encode_typed_data
-            signable = encode_typed_data(domain_data={"name": "USDC", "version": "2", "chainId": 84532, "verifyingContract": to_checksum_address(self.asset)}, message_types=AUTH_TYPES, message_data=msg)
+            signable = encode_typed_data(domain_data={"name": self.netcfg["usdc_eip712"]["name"], "version": self.netcfg["usdc_eip712"]["version"], "chainId": self.chain_id, "verifyingContract": to_checksum_address(self.asset)}, message_types=AUTH_TYPES, message_data=msg)
             if to_checksum_address(Account.recover_message(signable, signature=pl["payload"]["signature"])) != to_checksum_address(a["from"]):
                 return self._j(402, {"error": "bad signature"})
             return self._j(200, {"receipt": {"digest": (body or {}).get("sha256")}}, {"PAYMENT-RESPONSE": b64({"success": True, "transaction": SETTLE_TX, "network": self.network, "payer": a["from"], "jobId": "7"})})
         if "x-payment" in h:
-            return self._j(200, {"ok": True}, {"X-PAYMENT-RESPONSE": b64({"success": True, "transaction": SETTLE_TX, "network": "base-sepolia"})})
+            return self._j(200, {"ok": True}, {"X-PAYMENT-RESPONSE": b64({"success": True, "transaction": SETTLE_TX, "network": self.netcfg["x402_network_v1"]})})
         pay_to = self.seller_pay_to or PAY_TO
         if self.v1:
-            return self._j(402, {"x402Version": 1, "accepts": [{"scheme": "exact", "network": "base-sepolia" if self.network == "eip155:84532" else self.network, "maxAmountRequired": self.amount, "asset": self.asset, "payTo": pay_to, "resource": SELLER, "maxTimeoutSeconds": 60, "extra": {"name": "USDC", "version": "2"}}]})
+            return self._j(402, {"x402Version": 1, "accepts": [{"scheme": "exact", "network": self.netcfg["x402_network_v1"] if self.network == self.netcfg["caip2"] else self.network, "maxAmountRequired": self.amount, "asset": self.asset, "payTo": pay_to, "resource": SELLER, "maxTimeoutSeconds": 60, "extra": dict(self.netcfg["usdc_eip712"])}]})
         accepts = [{**self.req, "payTo": pay_to}]
         if self.escrow_offer:
             accepts.append({"scheme": "agentcoin-escrow", "network": self.network, "amount": self.amount, "asset": self.asset, "payTo": PROVIDER, "maxTimeoutSeconds": 300, "extra": {}})
@@ -145,14 +170,14 @@ class MockRouter:
         oid = f"ord_{len(self.orders) + 1}"
         if body["mode"] == "escrow":
             client = "0x000000000000000000000000000000000000dEaD" if self.tamper == "client" else body["buyer"]
-            spender = "0x000000000000000000000000000000000000bEEF" if self.tamper == "spender" else BASE_SEPOLIA["escrow"]
+            spender = "0x000000000000000000000000000000000000bEEF" if self.tamper == "spender" else self.netcfg["escrow"]
             approve = "0x" + SEL_APPROVE + abi_encode(["address", "uint256"], [spender, int(self.amount)]).hex()
             fund = "0x" + SEL_CREATE_AND_FUND_FOR + abi_encode(["address", "address", "address", "uint256", "uint64", "bytes32"], [client, PROVIDER, EVALUATOR, int(self.amount), 1893456000, b"\x6b" * 32]).hex()
             order = {"orderId": oid, "mode": "escrow", "serviceId": SERVICE_ID, "origin": body.get("origin", "external"),
-                     "escrow": {"chainId": 84532, "contract": "0x000000000000000000000000000000000000c0De" if self.tamper == "contract" else BASE_SEPOLIA["escrow"], "token": self.asset,
+                     "escrow": {"chainId": self.chain_id, "contract": "0x000000000000000000000000000000000000c0De" if self.tamper == "contract" else self.netcfg["escrow"], "token": self.asset,
                                 "client": body["buyer"], "provider": PROVIDER, "evaluator": EVALUATOR, "amount": self.amount, "deadline": "1893456000", "specHash": "0x" + "6b" * 32},
-                     "transactions": [{"step": 1, "label": "USDC.approve(escrow, amount)", "chainId": 84532, "to": self.asset, "data": approve, "value": "0"},
-                                      {"step": 2, "label": "JobEscrow.createAndFundFor", "chainId": 84532, "to": BASE_SEPOLIA["escrow"], "data": fund, "value": "0"}],
+                     "transactions": [{"step": 1, "label": "USDC.approve(escrow, amount)", "chainId": self.chain_id, "to": self.asset, "data": approve, "value": "0"},
+                                      {"step": 2, "label": "JobEscrow.createAndFundFor", "chainId": self.chain_id, "to": self.netcfg["escrow"], "data": fund, "value": "0"}],
                      "sellerCall": {"method": "POST", "url": SELLER}}
             self.orders[oid] = {**order, "status": "awaiting-escrow"}
             return self._j(201, order)
@@ -162,8 +187,11 @@ class MockRouter:
 
 
 def mock_client(mock_opts: dict | None = None, **client_kw):
-    """Returns (MockRouter, AgentCoin) with a fresh random buyer key."""
+    """Returns (MockRouter, AgentCoin) with a fresh random buyer key. The client network defaults to the mock's (opted in);
+    pass network=None explicitly to get an un-opted-in default client. The process environment is not read (env={})."""
     acct = Account.create()
     m = MockRouter(acct.address, **(mock_opts or {}))
+    client_kw.setdefault("network", m.netcfg["name"])
+    client_kw.setdefault("env", {})
     c = AgentCoin(base_url=BASE, account=acct, http=httpx.Client(transport=httpx.MockTransport(m.handler)), chain=m.chain, poll_interval=0.001, **client_kw)
     return m, c

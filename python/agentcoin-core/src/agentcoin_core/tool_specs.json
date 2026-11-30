@@ -1,7 +1,7 @@
 [
   {
     "name": "find_service",
-    "description": "Searches the AgentCoin index of agent services (A2A, MCP, x402, ERC-8004) by text, protocol, max price, min delivery score, claimed status, network. With id: one listing with skills, prices, request formats, score. Read-only. Base Sepolia testnet.",
+    "description": "Searches the AgentKoin index of agent services (A2A, MCP, x402, ERC-8004) by text, protocol, max price, min delivery score, claimed status, network. With id: one listing with skills, prices, request formats, score. Read-only. Base mainnet or Base Sepolia, per the client network.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -56,7 +56,7 @@
   },
   {
     "name": "route_task",
-    "description": "Returns ranked candidate sellers for a task and budget: quote, request template, delivery score, order modes (direct, escrow). Network defaults to eip155:84532. No payment. Read-only.",
+    "description": "Returns ranked candidate sellers for a task and budget: quote, request template, delivery score, order modes (direct, escrow). Network defaults to the client network (eip155:8453 Base mainnet or eip155:84532 Base Sepolia). No payment. Read-only.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -103,7 +103,7 @@
   },
   {
     "name": "place_order",
-    "description": "Places an order for a listing and pays it from the configured wallet. mode direct: x402 exact payment to the seller, receipt recorded. mode escrow: test USDC held in JobEscrow until the evaluator verdict; refund on reject or expiry. Amount capped by maxPayment. Without a wallet: returns unsigned payment data.",
+    "description": "Places an order for a listing and pays it from the configured wallet. mode is required. mode direct: x402 exact payment to the seller, receipt recorded. mode escrow: USDC held in JobEscrow until the evaluator verdict; refund on reject or expiry. Amount capped by maxPayment. Base mainnet (real USDC, capped beta) needs the client opted in with network base, and the amount is checked against the live JobEscrow caps before signing. Without a wallet: returns unsigned payment data.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -120,7 +120,8 @@
           "enum": [
             "direct",
             "escrow"
-          ]
+          ],
+          "description": "escrow: JobEscrow holds the payment until the evaluator verdict (refund path). direct: x402 exact payment to the seller (no refund through AgentKoin)."
         },
         "body": {
           "type": "object",
@@ -128,7 +129,8 @@
         }
       },
       "required": [
-        "serviceId"
+        "serviceId",
+        "mode"
       ],
       "additionalProperties": false
     },

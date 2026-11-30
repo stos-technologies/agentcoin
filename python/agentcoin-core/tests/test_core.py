@@ -9,8 +9,11 @@ BODY = {"sha256": "0x" + "ab" * 32}
 
 
 def test_defaults_and_mainnet_refusal():
-    c = AgentCoin()
-    assert c.chain_id == 84532 and c.caip2 == "eip155:84532"
+    c = AgentCoin(env={})
+    assert c.chain_id == 8453 and c.caip2 == "eip155:8453" and c.mainnet_opt_in is False  # Base mainnet, reads only
+    t = AgentCoin(network="base-sepolia")
+    assert t.chain_id == 84532 and t.caip2 == "eip155:84532" and t.testnet and t.base_url == "https://testnet.agentcoinhq.com"
+    assert AgentCoin(chain_id=84532, env={}).network == "base-sepolia"
     for cid in (1, 8453, 10, 137, 42161):
         with pytest.raises(AgentCoinError) as e:
             AgentCoin(chain_id=cid)
@@ -29,17 +32,17 @@ def test_find_and_route_inject_network():
 
 def test_place_order_allowlist_buyer_origin():
     m, c = mock_client(allowed_service_ids=[SERVICE_ID], origin="agentcoin")
-    c.place_order(SERVICE_ID)
+    c.place_order(SERVICE_ID, mode="direct")
     b = m.calls[-1]["body"]
     assert b["buyer"] == c.address and b["origin"] == "agentcoin"
     with pytest.raises(AgentCoinError) as e:
-        c.place_order("svc_outside000001")
+        c.place_order("svc_outside000001", mode="direct")
     assert e.value.code == "service_not_allowed"
 
 
 def test_direct_pay_v2_records_receipt():
     m, c = mock_client()
-    o = c.place_order(SERVICE_ID)
+    o = c.place_order(SERVICE_ID, mode="direct")
     p = c.pay_direct(o, BODY)
     assert p.payment_tx == SETTLE_TX and p.deliverable == {"receipt": {"digest": BODY["sha256"]}}
     rc = [x for x in m.calls if x["url"].endswith("/receipt")][0]["body"]
@@ -48,7 +51,7 @@ def test_direct_pay_v2_records_receipt():
 
 def test_direct_pay_v1():
     m, c = mock_client({"v1": True})
-    p = c.pay_direct(c.place_order(SERVICE_ID), BODY)
+    p = c.pay_direct(c.place_order(SERVICE_ID, mode="direct"), BODY)
     assert p.payment_tx == SETTLE_TX
     assert any("x-payment" in x["headers"] for x in m.calls)
 
@@ -60,7 +63,7 @@ def test_direct_pay_v1():
 def test_direct_guards(opts, code):
     m, c = mock_client(opts)
     with pytest.raises(AgentCoinError) as e:
-        c.pay_direct(c.place_order(SERVICE_ID), BODY)
+        c.pay_direct(c.place_order(SERVICE_ID, mode="direct"), BODY)
     assert e.value.code == code
     assert not any("payment-signature" in x["headers"] for x in m.calls)
 
@@ -108,7 +111,7 @@ def test_refund_paths():
 
 def test_buy_end_to_end_with_allowlist():
     m, c = mock_client(allowed_service_ids=[SERVICE_ID], origin="agentcoin")
-    r = c.buy(task="notarize a hash", body=BODY)
+    r = c.buy(task="notarize a hash", mode="direct", body=BODY)
     assert r["serviceId"] == SERVICE_ID and r["final"]["verdict"] == "delivered"
     r = c.buy(service_id=SERVICE_ID, mode="escrow", body=BODY)
     assert r["final"]["verdict"] == "complete" and r["order"]["jobId"] == "42"
@@ -117,7 +120,7 @@ def test_buy_end_to_end_with_allowlist():
 def test_tools_shared_specs_and_errors():
     m, c = mock_client(allowed_service_ids=["svc_only"])
     assert TOOL_NAMES == ["find_service", "route_task", "place_order", "get_order", "claim_listing", "verify", "refund"]
-    assert json.loads(run_tool_json(c, "place_order", {"serviceId": SERVICE_ID}))["error"] == "service_not_allowed"
+    assert json.loads(run_tool_json(c, "place_order", {"serviceId": SERVICE_ID, "mode": "direct"}))["error"] == "service_not_allowed"
     assert "evidence" not in run_tool(c, "verify", {"serviceId": SERVICE_ID})["service"]
 
 
@@ -125,8 +128,8 @@ def test_read_only_place_order_returns_unsigned():
     import httpx
     from agentcoin_core.testing import MockRouter
     m = MockRouter("0x" + "12" * 20)
-    c = AgentCoin(base_url=BASE, http=httpx.Client(transport=httpx.MockTransport(m.handler)))
-    r = run_tool(c, "place_order", {"serviceId": SERVICE_ID})
+    c = AgentCoin(network="base-sepolia", base_url=BASE, http=httpx.Client(transport=httpx.MockTransport(m.handler)))
+    r = run_tool(c, "place_order", {"serviceId": SERVICE_ID, "mode": "direct"})
     assert r["unsigned"] is True and r["order"]["paymentRequirements"][0]["payTo"] == PAY_TO
 
 
@@ -154,8 +157,9 @@ def test_wait_for_verdict_survives_a_timed_out_poll():
 
 
 def test_service_url_default_and_env_override():
-    from agentcoin_core import BASE_SEPOLIA, DEFAULT_AGENTCOIN_URL, agentcoin_url, from_env
-    assert BASE_SEPOLIA["router_url"] == DEFAULT_AGENTCOIN_URL == agentcoin_url({})
+    from agentcoin_core import BASE, BASE_SEPOLIA, DEFAULT_AGENTCOIN_URL, agentcoin_url, from_env
+    assert BASE["router_url"] == DEFAULT_AGENTCOIN_URL == agentcoin_url({}) == "https://agentcoinhq.com"
+    assert BASE_SEPOLIA["router_url"] == agentcoin_url({"AGENTCOIN_NETWORK": "base-sepolia"}) == "https://testnet.agentcoinhq.com"
     assert agentcoin_url({"AGENTCOIN_URL": "https://svc.example/", "AGENTCOIN_BASE_URL": "https://old.example"}) == "https://svc.example"
     assert agentcoin_url({"AGENTCOIN_BASE_URL": "https://old.example"}) == "https://old.example"
     assert from_env({"AGENTCOIN_URL": "https://svc.example"}).base_url == "https://svc.example"

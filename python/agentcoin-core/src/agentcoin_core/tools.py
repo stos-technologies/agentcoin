@@ -26,11 +26,11 @@ def run_tool(client, name: str, args: dict | None = None) -> dict:
         budget = a.pop("budget", None)
         return client.route_task(task, budget, a)
     if name == "place_order":
-        order = client.place_order(a["serviceId"], a.get("skillId"), a.get("mode") or "direct")
+        order = client.place_order(a["serviceId"], a.get("skillId"), a.get("mode"))
         if not client.account:
             return {"unsigned": True, "order": order}
         paid = client.pay_escrow(order, a.get("body")) if order.get("mode") == "escrow" else client.pay_direct(order, a.get("body"))
-        return {**paid.summary(), "status": (paid.order or {}).get("status"), "verdict": (paid.order or {}).get("verdict"), "testnet": True}
+        return {**paid.summary(), "status": (paid.order or {}).get("status"), "verdict": (paid.order or {}).get("verdict"), "network": client.caip2, "testnet": client.testnet}
     if name == "get_order":
         return client.wait_for_verdict(a["orderId"]) if a.get("waitForVerdict") else client.get_order(a["orderId"])
     if name == "claim_listing":

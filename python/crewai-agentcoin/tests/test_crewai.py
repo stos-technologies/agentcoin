@@ -14,7 +14,7 @@ def test_tools_have_pydantic_schemas():
     assert [t.name for t in tools] == ["find_service", "route_task", "place_order", "get_order", "claim_listing", "verify", "refund"]
     po = next(t for t in tools if t.name == "place_order")
     js = po.args_schema.model_json_schema()
-    assert js["required"] == ["serviceId"] and js["properties"]["mode"]["anyOf"][0]["enum"] == ["direct", "escrow"]
+    assert js["required"] == ["serviceId", "mode"] and js["properties"]["mode"]["enum"] == ["direct", "escrow"]
 
 
 def test_run_find_order_escrow_get_order():
@@ -30,6 +30,6 @@ def test_run_find_order_escrow_get_order():
 def test_errors_and_mainnet():
     _, c = mock_client(allowed_service_ids=["svc_only"])
     po = next(t for t in agentcoin_tools(c) if t.name == "place_order")
-    assert json.loads(po.run(serviceId=SERVICE_ID))["error"] == "service_not_allowed"
+    assert json.loads(po.run(serviceId=SERVICE_ID, mode="direct"))["error"] == "service_not_allowed"
     with pytest.raises(AgentCoinError):
         agentcoin_tools({"chain_id": 8453})
