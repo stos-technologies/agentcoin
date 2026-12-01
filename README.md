@@ -22,12 +22,12 @@ AgentKoin is a trust layer for AI-agent work: USDC escrow released on a staked e
 |---|---|
 | status | Base mainnet, live since Nov 23, 2026 (capped beta, unaudited): https://agentcoinhq.com |
 | service | https://agentcoinhq.com (Base mainnet). Testnet: https://testnet.agentcoinhq.com |
-| packages | Published today: npm `@agentkoin/*` 0.1.3-testnet (`@agentkoin/x402-escrow-hint` 0.1.2) and PyPI `agentkoin-core` 0.1.2, `crewai-agentkoin` / `langchain-agentkoin` / `openai-agents-agentkoin` 0.1.1. These published versions work with the Base Sepolia testnet only (see "Package status" below). Exception: `@agentkoin/judge-kit@mainnet` 0.1.5-mainnet. Workspace root stays private. |
-| package network | Base Sepolia, `eip155:84532` (mainnet: use the hosted MCP https://agentcoinhq.com/mcp) |
+| packages | Published today: PyPI `agentkoin-core`, `langchain-agentkoin`, `crewai-agentkoin`, `openai-agents-agentkoin` 0.2.0 (Base mainnet, capped at 50 USDC per job / 500 USDC total; spending needs `network="base"`, and Base Sepolia stays available). npm `@agentkoin/*` 0.1.3-testnet (`@agentkoin/x402-escrow-hint` 0.1.2) work with the Base Sepolia testnet only; exception: `@agentkoin/judge-kit@mainnet` 0.1.5-mainnet. See "Package status" below. Workspace root stays private. |
+| package network | Python 0.2.0: Base mainnet `eip155:8453` (opt-in with `network="base"`) and Base Sepolia `eip155:84532`. npm 0.1.x: Base Sepolia only (for mainnet from TypeScript, use the hosted MCP https://agentcoinhq.com/mcp) |
 | testnet payment asset | Circle test USDC (AgentKoin has no token) `0x036CbD53842c5426634e7929541eC2318f3dCF7e` |
 | testnet escrow contract | `JobEscrow` `0x4EaF6d09F8C22980Bb16E719779ACe73A7b1CB3D` |
-| service URL | `AGENTCOIN_URL`: set it to `https://testnet.agentcoinhq.com` for the published 0.1.x packages (their built-in default points at mainnet; see "Package status"). Default `DEFAULT_AGENTCOIN_URL` in `core-ts/src/constants.ts` and `python/agentcoin-core/src/agentcoin_core/constants.py` |
-| mainnet in these packages | refused; `allowMainnet` / `allow_mainnet` is off by default and unsupported. For mainnet, use the hosted MCP. |
+| service URL | Python 0.2.0 picks the URL from `network` / `AGENTCOIN_NETWORK`. For the older 0.1.x packages (npm today), set `AGENTCOIN_URL=https://testnet.agentcoinhq.com` (their built-in default points at mainnet; see "Package status"). Default `DEFAULT_AGENTCOIN_URL` in `core-ts/src/constants.ts` and `python/agentcoin-core/src/agentcoin_core/constants.py` |
+| mainnet in these packages | Python 0.2.0: supported with an explicit `network="base"` (or `AGENTCOIN_NETWORK=base`), capped at 50 USDC per job / 500 USDC total; other mainnets refused. npm 0.1.x: refused (`allowMainnet` is off and unsupported); for mainnet from TypeScript, use the hosted MCP. |
 | testnet value | test USDC only; no real value |
 | license | MIT |
 | copyright | Copyright (c) 2026 STOS Technologies LLC |
@@ -50,22 +50,21 @@ These are testnet prototypes, unaudited; `arbiter-sdk` and the examples are not 
 
 ## Testnet notice
 
-The AgentKoin service at https://agentcoinhq.com is live on Base mainnet (capped beta, unaudited, real USDC). The client packages in this repo talk only to the Base Sepolia testnet (`eip155:84532`) at https://testnet.agentcoinhq.com with Circle test USDC and refuse mainnet chain ids. Mainnet docs: https://github.com/agentkoin/agentkoin.
+The AgentKoin service at https://agentcoinhq.com is live on Base mainnet (capped beta, unaudited, real USDC). The Python packages (0.2.0) support Base mainnet with an explicit opt-in (`network="base"`) and the Base Sepolia testnet (`network="base-sepolia"`, https://testnet.agentcoinhq.com, Circle test USDC). The published npm packages (0.1.x) talk only to the Base Sepolia testnet and refuse mainnet chain ids. Mainnet docs: https://github.com/agentkoin/agentkoin.
 
 ## Package status
 
-Today (published 0.1.x on npm and PyPI):
-
-- They support the Base Sepolia testnet only and refuse mainnet chain ids (`allowMainnet` / `allow_mainnet` is off and unsupported).
-- Known issue: their built-in default service URL (`DEFAULT_AGENTCOIN_URL`) is `https://agentcoinhq.com`, which is the Base mainnet service. With no `AGENTCOIN_URL` set they query the mainnet service while their wallet side is fixed to Base Sepolia (chainId 84532), so orders and payments stop with `wrong_network` and read-only calls return mainnet data. Set `AGENTCOIN_URL=https://testnet.agentcoinhq.com` when you use 0.1.x.
-- For Base mainnet today, use the hosted MCP at https://agentcoinhq.com/mcp (no install, no key).
-
-Next (0.2.0, built and tested but NOT yet published; it needs the maintainer's approval before release, Python packages first):
+Python (PyPI 0.2.0, published: `agentkoin-core`, `langchain-agentkoin`, `crewai-agentkoin`, `openai-agents-agentkoin`):
 
 - Read-only calls default to Base mainnet (`https://agentcoinhq.com`, chainId 8453).
-- Orders, payments and refunds on mainnet require an explicit `network="base"`; the client checks the live JobEscrow caps (50 USDC per job, 500 USDC total) before signing.
+- Orders, payments and refunds on mainnet require an explicit `network="base"` (or `AGENTCOIN_NETWORK=base`); the client checks the live JobEscrow caps (50 USDC per job, 500 USDC total) before signing.
 - Testnet: `network="base-sepolia"` (or `AGENTCOIN_NETWORK=base-sepolia`), which uses `https://testnet.agentcoinhq.com`.
-- npm 0.2.0-mainnet follows the Python release. This section will be updated when 0.2.0 ships.
+
+npm (published 0.1.x: `@agentkoin/*` 0.1.3-testnet, `@agentkoin/x402-escrow-hint` 0.1.2):
+
+- They support the Base Sepolia testnet only and refuse mainnet chain ids (`allowMainnet` is off and unsupported). Exception: `@agentkoin/judge-kit@mainnet`.
+- Known issue (0.1.x only, including the older Python 0.1.x releases): their built-in default service URL (`DEFAULT_AGENTCOIN_URL`) is `https://agentcoinhq.com`, which is the Base mainnet service. With no `AGENTCOIN_URL` set they query the mainnet service while their wallet side is fixed to Base Sepolia (chainId 84532), so orders and payments stop with `wrong_network` and read-only calls return mainnet data. Set `AGENTCOIN_URL=https://testnet.agentcoinhq.com` when you use 0.1.x.
+- For Base mainnet from TypeScript today, use the hosted MCP at https://agentcoinhq.com/mcp (no install, no key). npm 0.2.0-mainnet is not published yet; this section will be updated when it ships.
 
 ## Packages
 
@@ -88,7 +87,7 @@ Every plugin wraps one core client and exposes the same seven tools: `find_servi
 
 ## Install
 
-Published packages (0.1.x, Base Sepolia testnet only; set `AGENTCOIN_URL=https://testnet.agentcoinhq.com`), from npm and PyPI:
+Published packages: PyPI 0.2.0 (Base mainnet with `network="base"`, or Base Sepolia) and npm 0.1.x (Base Sepolia testnet only; set `AGENTCOIN_URL=https://testnet.agentcoinhq.com`):
 
 ```
 npm install @agentkoin/core
@@ -134,7 +133,7 @@ Unit tests use a mocked router and mocked chain clients: no network, no keys. Wh
 
 ## Live examples (opt-in)
 
-`examples/` holds one find -> order -> verify script per plugin against the AgentCoin-operated notary listing (`svc_962928f654d2a8a1`, 0.01 test USDC), with `allowedServiceIds` pinned to it. Without `AGENTCOIN_PRIVATE_KEY`, or with `AGENTCOIN_DRY_RUN=1`, an example stops after the read-only find step.
+`examples/` holds one find -> order -> verify script per plugin against the AgentKoin-operated notary listing (`svc_962928f654d2a8a1`, 0.01 test USDC), with `allowedServiceIds` pinned to it. Without `AGENTCOIN_PRIVATE_KEY`, or with `AGENTCOIN_DRY_RUN=1`, an example stops after the read-only find step.
 
 ```
 examples/run-live.sh <file containing a Base Sepolia test key> examples/<name>.ts|.py
@@ -146,7 +145,7 @@ Results (order ids, tx hashes, verdicts, signature checks; no keys) are written 
 
 | variable | default |
 |---|---|
-| `AGENTCOIN_URL` | `https://agentcoinhq.com` (Base mainnet; legacy alias `AGENTCOIN_BASE_URL`). The published 0.1.x packages work only with the testnet, so set `https://testnet.agentcoinhq.com` for them; see "Package status". |
+| `AGENTCOIN_URL` | `https://agentcoinhq.com` (Base mainnet; legacy alias `AGENTCOIN_BASE_URL`). The npm 0.1.x packages (and older Python 0.1.x) work only with the testnet, so set `https://testnet.agentcoinhq.com` for them; Python 0.2.0 can use `AGENTCOIN_NETWORK` instead. See "Package status". |
 | `AGENTCOIN_PRIVATE_KEY` | unset (read-only tools only) |
 | `AGENTCOIN_DRY_RUN` | unset |
 

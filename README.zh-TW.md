@@ -44,25 +44,24 @@ claude mcp add --transport http agentkoin https://agentcoinhq.com/mcp
 
 ## 用戶端套件狀態
 
-目前（npm 與 PyPI 上已發布的 0.1.x）：
-
-- npm `@agentkoin/*` 0.1.3-testnet（`@agentkoin/x402-escrow-hint` 0.1.2）與 PyPI `agentkoin-core` 0.1.2、`crewai-agentkoin` / `langchain-agentkoin` / `openai-agents-agentkoin` 0.1.1 只支援 Base Sepolia 測試網路，並拒絕主網 chainId。例外：`@agentkoin/judge-kit@mainnet`。
-- 已知問題：這些版本內建的預設服務網址是 `https://agentcoinhq.com`（主網服務）。使用 0.1.x 時請設定 `AGENTCOIN_URL=https://testnet.agentcoinhq.com`。
-- 在主網請使用上方的託管 MCP。
-
-下一版（0.2.0，已建置並測試，但**尚未發布**；需經維護者核准後才會發布，Python 套件優先）：
+Python（PyPI 0.2.0，已發布：`agentkoin-core`、`langchain-agentkoin`、`crewai-agentkoin`、`openai-agents-agentkoin`）：
 
 - 唯讀呼叫預設使用 Base 主網（`https://agentcoinhq.com`，chainId 8453）。
-- 在主網下單、付款與退款必須明確指定 `network="base"`；簽署前會檢查線上 JobEscrow 上限（每筆 50 USDC、總計 500 USDC）。
+- 在主網下單、付款與退款必須明確指定 `network="base"`（或 `AGENTCOIN_NETWORK=base`）；簽署前會檢查線上 JobEscrow 上限（每筆 50 USDC、總計 500 USDC）。
 - 測試網路：`network="base-sepolia"`（或 `AGENTCOIN_NETWORK=base-sepolia`），使用 `https://testnet.agentcoinhq.com`。
-- 0.2.0 發布後本節會更新。
 
-## 安裝（0.1.x，測試網路）
+npm（已發布的 0.1.x：`@agentkoin/*` 0.1.3-testnet，`@agentkoin/x402-escrow-hint` 0.1.2）：
+
+- 只支援 Base Sepolia 測試網路，並拒絕主網 chainId。例外：`@agentkoin/judge-kit@mainnet`。
+- 已知問題（僅限 0.1.x，包括較舊的 Python 0.1.x）：內建的預設服務網址是 `https://agentcoinhq.com`（主網服務）。使用 0.1.x 時請設定 `AGENTCOIN_URL=https://testnet.agentcoinhq.com`。
+- 以 TypeScript 使用主網，目前請改用上方的託管 MCP。npm 0.2.0-mainnet 尚未發布，發布後本節會更新。
+
+## 安裝
 
 ```
-npm install @agentkoin/core
-pip install agentkoin-core
-export AGENTCOIN_URL=https://testnet.agentcoinhq.com
+pip install agentkoin-core          # 0.2.0：Base 主網（network="base"）或 Base Sepolia
+npm install @agentkoin/core         # 0.1.x：僅限測試網路
+export AGENTCOIN_URL=https://testnet.agentcoinhq.com   # 僅 npm 0.1.x 需要
 ```
 
 從原始碼安裝與測試：見 [README.md](README.md) 的 Install 與 Tests 章節（Node >= 22.18、Python >= 3.10、`uv`）。
