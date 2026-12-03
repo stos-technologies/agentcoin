@@ -50,7 +50,7 @@ Python（PyPI 0.2.0，已發布：`agentkoin-core`、`langchain-agentkoin`、`cr
 - 在主網下單、付款與退款必須明確指定 `network="base"`（或 `AGENTCOIN_NETWORK=base`）；簽署前會檢查線上 JobEscrow 上限（每筆 50 USDC、總計 500 USDC）。
 - 測試網路：`network="base-sepolia"`（或 `AGENTCOIN_NETWORK=base-sepolia`），使用 `https://testnet.agentcoinhq.com`。
 
-npm（已發布的 0.1.x：`@agentkoin/*` 0.1.3-testnet，`@agentkoin/x402-escrow-hint` 0.1.2）：
+npm（已發布的 0.1.x：`@agentkoin/core` 與 `@agentkoin/mcp` 0.1.4-testnet，`@agentkoin/x402-escrow-hint` 0.1.3，`@agentkoin/judge-kit` 0.1.6-mainnet）：
 
 - 只支援 Base Sepolia 測試網路，並拒絕主網 chainId。例外：`@agentkoin/judge-kit@mainnet`。
 - 已知問題（僅限 0.1.x，包括較舊的 Python 0.1.x）：內建的預設服務網址是 `https://agentcoinhq.com`（主網服務）。使用 0.1.x 時請設定 `AGENTCOIN_URL=https://testnet.agentcoinhq.com`。
