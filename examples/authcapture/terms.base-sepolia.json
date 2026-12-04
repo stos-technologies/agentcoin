@@ -4,7 +4,7 @@
   "status": "sample for a testnet handover; unaudited prototype; Base Sepolia test funds only",
   "network": "eip155:84532",
   "outside-verdict": {
-    "version": "0.1",
+    "version": "0.3",
     "acceptIndex": 0,
     "terms": {
       "evaluator": "eip155:84532:0x000f3e27EAf5d2C1A30F4fE50FF1bcC4A78f124A",
@@ -27,26 +27,27 @@
       "challengeWindowSeconds": 600,
       "onMissedVerdict": "void"
     },
-    "termsHash": "0x243cd0fc625994533a17f07bce6c9428dbf0277f080b8d63e7bb8202b3f3bfb4",
-    "termsHashScheme": "AgentKoinTerms: keccak256(abi.encode(TERMS_TYPEHASH, evaluator, criteriaHash, scheduleHash, requiredTotal, bpsTable, submitBy, evalWindow)); the arbiter's TERMS_TYPEHASH, not a typehash defined by the x402 draft",
+    "termsHash": "0x51a50cc1b37fb50a7145c2ce50320090e7abf4b3bffd492fc3d73385847bed6b",
+    "termsHashScheme": "AgentKoinTerms: keccak256(abi.encode(TERMS_TYPEHASH, evaluator, criteriaHash, scheduleHash, requiredTotal, bpsTable, submitBy, evalWindow, submitter)); the arbiter's TERMS_TYPEHASH, not a typehash defined by the x402 draft",
     "binding": "salt-commit-v1",
     "bindingSaltScheme": "PaymentInfo.salt = uint256(keccak256(abi.encode(keccak256(\"AgentKoinTermsSalt(bytes32 termsHash,uint256 saltNonce)\"), termsHash, saltNonce))); the draft text names x402OutsideVerdictSalt, the deployed arbiter uses AgentKoinTermsSalt"
   },
   "arbiterTerms": {
     "evaluator": "0x000f3e27EAf5d2C1A30F4fE50FF1bcC4A78f124A",
     "criteriaHash": "0x7d8c12562de007ddb6b631031b22719aa45d560fb14f3ada92b4b15d0844d49d",
-    "scheduleHash": "0xcb73b3d5654fa9a51e4416b7419c827f17527dd8b3e666e73c51281311e700b3",
+    "scheduleHash": "0x8a4320a1b42e3b697f96d204851ae42e9a72f0abf0bb893917501e563073429d",
     "requiredTotal": 4,
     "bpsTable": "0x27101d4c138809c40000",
     "submitBy": 1795798800,
     "evalWindow": 21600,
-    "termsHash": "0x243cd0fc625994533a17f07bce6c9428dbf0277f080b8d63e7bb8202b3f3bfb4",
-    "typehash": "0x8d7df2c9a7e593099e92624928823bac5a33a3a855c6103a0fa96551b7abfe8c",
+    "submitter": "0x0000000000000000000000000000000000000000",
+    "termsHash": "0x51a50cc1b37fb50a7145c2ce50320090e7abf4b3bffd492fc3d73385847bed6b",
+    "typehash": "0x8b1eaa5ae5d3eb6c995dcc79a0cf4244003358020d8a691f033b780ae1507cd4",
     "saltTypehash": "0xb4608ec125169501298305d6a6508051f2d307b371f700d58fe7c68a4b2102c0"
   },
   "schedule": {
     "localPath": "examples/authcapture/schedule.json",
-    "sha256": "0xcb73b3d5654fa9a51e4416b7419c827f17527dd8b3e666e73c51281311e700b3",
+    "sha256": "0x8a4320a1b42e3b697f96d204851ae42e9a72f0abf0bb893917501e563073429d",
     "required": [
       "result-digest",
       "utf8-json",
@@ -56,9 +57,9 @@
   },
   "deployment": {
     "chainId": 84532,
-    "arbiter": "0x8b4B3A8c6389a17AA7f66e18F59Afb36Cc9C453A",
-    "arbiterVersion": "0.1",
-    "arbiterSource": "Sourcify exact_match: https://repo.sourcify.dev/84532/0x8b4B3A8c6389a17AA7f66e18F59Afb36Cc9C453A",
+    "arbiter": "0xeBF71A9B9084E40935BA73EB3fdEdc6CEf2f67d5",
+    "arbiterVersion": "0.3",
+    "arbiterSource": "Sourcify exact_match: https://repo.sourcify.dev/84532/0xeBF71A9B9084E40935BA73EB3fdEdc6CEf2f67d5",
     "authCaptureEscrow": "0xf96815976523E00e65Be8f34cA5e64b4f41EB19c",
     "erc3009PaymentCollector": "0x8612dfdc421f80336cd14E8EF9cb1E765dB5ab88",
     "evaluatorRegistry": "0x30576DE005df028D1947C56dEcc85a2a5612036a",
@@ -73,10 +74,10 @@
       "rulingWindow": 3600,
       "minMarginSeconds": 3600
     },
-    "slasherRole": "proposed on the registry; eta 1795231907 (2026-11-20 22:31:47 EST); until executeSlasher runs, bindTerms reverts because the registry refuses lockExposure"
+    "slasherRole": "isSlasher(0xeBF71A9B9084E40935BA73EB3fdEdc6CEf2f67d5) is true on the live Base Sepolia registry 0x30576DE005df028D1947C56dEcc85a2a5612036a (read-only call)"
   },
   "paymentInfoConstraints": {
-    "operator": "0x8b4B3A8c6389a17AA7f66e18F59Afb36Cc9C453A",
+    "operator": "0xeBF71A9B9084E40935BA73EB3fdEdc6CEf2f67d5",
     "token": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
     "maxAmountAtMost": "1000000",
     "minFeeBps": 0,
@@ -104,9 +105,10 @@
     },
     {
       "step": "submit",
-      "by": "receiver",
+      "by": "effective submitter (terms.submitter, or info.receiver when submitter is zero)",
       "v0_1": "submit(PaymentInfo,bytes32 deliverableHash)",
       "v0_2": "submit(PaymentInfo,bytes32 deliverableHash,bytes32 resultDigest)",
+      "v0_3": "same as v0.2; only the effective submitter may call it",
       "before": "submitBy"
     },
     {
@@ -114,6 +116,7 @@
       "by": "evaluator",
       "v0_1": "verdictScheduled(PaymentInfo,uint16 passMask,uint8 requiredTotal,uint8 requiredPass,bytes32 reasonHash)",
       "v0_2": "verdictScheduled(...,bytes32 resultDigest,bytes32 reasonHash) or verdictBySig(PaymentInfo,OutsideVerdict,bytes)",
+      "v0_3": "same calls as v0.2; EIP-712 domain version is 0.3",
       "within": "evalWindow after submit"
     },
     {
@@ -138,8 +141,21 @@
     }
   ],
   "fieldSupport": {
+    "deployedV0_3": [
+      "salt-committed terms including address submitter (zero = info.receiver submits)",
+      "bindTerms by evaluator",
+      "submit deliverableHash and resultDigest by the effective submitter",
+      "verdictScheduled (on-chain evaluator call, resultDigest required)",
+      "verdictBySig (EIP-712 OutsideVerdict, domain x402 outside-verdict, version 0.3)",
+      "BuyerAcceptance record (EIP-712, payer-signed, separate storage)",
+      "outcome(key).buyerAccepted / buyerDecision",
+      "Finalized event carries buyerDecision",
+      "bps-table partial capture + void remainder",
+      "timeout void + slash"
+    ],
     "deployedV0_1": [
-      "salt-committed terms",
+      "historical immutable deployment 0x8b4B3A8c6389a17AA7f66e18F59Afb36Cc9C453A still on Base Sepolia",
+      "salt-committed terms without a submitter field",
       "bindTerms by evaluator",
       "submit deliverableHash",
       "verdictScheduled (on-chain evaluator call)",
@@ -147,8 +163,8 @@
       "timeout void + slash"
     ],
     "sourceV0_2Only": [
-      "resultDigest committed at submit and required in every verdict",
-      "verdictBySig (EIP-712 OutsideVerdict, domain x402 outside-verdict, version 0.2)",
+      "resultDigest committed at submit and required in every verdict (present on the deployed v0.3 operator; absent from historical v0.1)",
+      "verdictBySig (EIP-712 OutsideVerdict, domain x402 outside-verdict; version 0.2 in the v0.2 source, version 0.3 on the deployed v0.3 operator)",
       "BuyerAcceptance record (EIP-712, payer-signed, separate storage)",
       "outcome(key).buyerAccepted / buyerDecision",
       "Finalized event carries buyerDecision"
@@ -170,9 +186,9 @@
   "eip712": {
     "domain": {
       "name": "x402 outside-verdict",
-      "version": "0.2",
+      "version": "0.3",
       "chainId": 84532,
-      "verifyingContract": "the v0.2 arbiter address (not deployed)"
+      "verifyingContract": "0xeBF71A9B9084E40935BA73EB3fdEdc6CEf2f67d5"
     },
     "OutsideVerdict": "OutsideVerdict(bytes32 paymentInfoHash,bytes32 termsHash,bytes32 deliverableHash,bytes32 resultDigest,uint16 passMask,uint16 payoutBps,bytes32 reasonHash)",
     "OutsideVerdictTypehash": "0x591be969cfdc1c73065a4689469d787359b36ca77ca68f02d74255ef89230175",
@@ -193,5 +209,5 @@
     "authorizationExpiry"
   ],
   "generatedBy": "AgentKoin arbiter-sdk (termsHash, salt and digests are cross-checked against the arbiter contract); examples/authcapture/verify.mjs recomputes them",
-  "termsHashInputs": "evaluator, criteriaHash, scheduleHash, requiredTotal, bpsTable, submitBy, evalWindow; any change gives a different termsHash and salt"
+  "termsHashInputs": "evaluator, criteriaHash, scheduleHash, requiredTotal, bpsTable, submitBy, evalWindow, submitter; any change gives a different termsHash and salt"
 }

@@ -87,10 +87,15 @@ def test_sample_terms_file_schema_and_hashes():
     at = sample["arbiterTerms"]
     assert a.result_digest((EX / "criteria.json").read_bytes()) == at["criteriaHash"]
     assert a.result_digest((EX / "schedule.json").read_bytes()) == at["scheduleHash"]
-    assert a.terms_hash(_terms(at)) == at["termsHash"] == sample["outside-verdict"]["termsHash"]
+    from agentcoin_core import arbiter_v03 as v03
+    t03 = v03.TermsV03(at["evaluator"], at["criteriaHash"], at["scheduleHash"], at["requiredTotal"],
+                       int(at["bpsTable"], 16), at["submitBy"], at["evalWindow"], at.get("submitter", v03.ZERO_ADDRESS))
+    assert v03.hash_terms_v03(t03) == at["termsHash"] == sample["outside-verdict"]["termsHash"]
+    assert at["typehash"] == v03.TERMS_V03_TYPEHASH
     assert a.pack_bps_table(sample["outside-verdict"]["terms"]["payoutBps"]) == int(at["bpsTable"], 16)
     d = sample["deployment"]
     assert d["arbitrator"] == "0x" + "00" * 20 and d["challengesEnabled"] is False
+    assert d["arbiterVersion"] == "0.3" and d["arbiter"].lower() == "0xeBF71A9B9084E40935BA73EB3fdEdc6CEf2f67d5".lower()
 
 
 def test_acceptance_digest_binds_result_digest():

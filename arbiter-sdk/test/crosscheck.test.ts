@@ -135,10 +135,13 @@ test("v0.2 typehashes, domain and digests match Solidity", async () => {
   assert.equal(await read(arbiter, ARB.abi, "buyerAcceptanceDigest", [swappedA]), sdk.buyerAcceptanceDigest(CHAIN_ID, arbiter, swappedA));
 });
 
-test("sample terms file: Solidity termsHash equals the file's termsHash", async () => {
+test("sample terms file: Solidity hashTerms on v0.3 equals the file's termsHash", async () => {
   const sample = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../examples/authcapture/terms.base-sepolia.json"), "utf8"));
   const t = sample.arbiterTerms;
-  const onchain = await read(arbiter, ARB.abi, "termsHash", [{ ...t, bpsTable: BigInt(t.bpsTable) }]);
+  const ARB03 = art("AgentKoinAuthCaptureArbiterV03");
+  const cfg = { evalWindow: 3600, challengeWindow: 600, rulingWindow: 86400, minMarginSeconds: 3600, missedVerdictSlashBps: 1000, wrongVerdictSlashBps: 2500, materialDiffBps: 2000, minChallengeBond: 500_000n };
+  const arb03 = await deploy("AgentKoinAuthCaptureArbiterV03", [escrow, registry, sdk.ZERO, usdc, 1_000_000n, cfg]);
+  const onchain = await read(arb03, ARB03.abi, "hashTerms", [{ ...t, bpsTable: BigInt(t.bpsTable), submitter: t.submitter }]);
   assert.equal(onchain, t.termsHash);
   assert.equal(onchain, sample["outside-verdict"].termsHash);
 });

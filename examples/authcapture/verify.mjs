@@ -18,7 +18,7 @@ const jcs = (v) =>
       : `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${jcs(v[k])}`).join(",")}}`;
 
 const pack = (entries) => entries.reduce((t, e, k) => t | (BigInt(e) << BigInt(16 * k)), 0n);
-const TERMS_TYPEHASH = keccak256(toHex("AgentKoinTerms(address evaluator,bytes32 criteriaHash,bytes32 scheduleHash,uint8 requiredTotal,uint256 bpsTable,uint48 submitBy,uint32 evalWindow)"));
+const TERMS_TYPEHASH = keccak256(toHex("AgentKoinTerms(address evaluator,bytes32 criteriaHash,bytes32 scheduleHash,uint8 requiredTotal,uint256 bpsTable,uint48 submitBy,uint32 evalWindow,address submitter)"));
 const SALT_TYPEHASH = keccak256(toHex("AgentKoinTermsSalt(bytes32 termsHash,uint256 saltNonce)"));
 
 const checks = [];
@@ -37,8 +37,8 @@ check("requiredChecks == requiredTotal", ov.terms.requiredChecks === t.requiredT
 check("TERMS_TYPEHASH", TERMS_TYPEHASH === t.typehash);
 check("AgentKoinTermsSalt typehash", SALT_TYPEHASH === t.saltTypehash);
 const th = keccak256(encodeAbiParameters(
-  [{ type: "bytes32" }, { type: "address" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint8" }, { type: "uint256" }, { type: "uint48" }, { type: "uint32" }],
-  [TERMS_TYPEHASH, t.evaluator, t.criteriaHash, t.scheduleHash, t.requiredTotal, BigInt(t.bpsTable), t.submitBy, t.evalWindow],
+  [{ type: "bytes32" }, { type: "address" }, { type: "bytes32" }, { type: "bytes32" }, { type: "uint8" }, { type: "uint256" }, { type: "uint48" }, { type: "uint32" }, { type: "address" }],
+  [TERMS_TYPEHASH, t.evaluator, t.criteriaHash, t.scheduleHash, t.requiredTotal, BigInt(t.bpsTable), t.submitBy, t.evalWindow, t.submitter ?? "0x0000000000000000000000000000000000000000"],
 ));
 check("termsHash recomputes", th === t.termsHash && th === ov.termsHash);
 const c = sample.deployment.config;
